@@ -1,65 +1,119 @@
-import Image from "next/image";
+import { connection } from "next/server";
+import Link from "next/link";
+import { ArrowRight, CalendarClock, Medal, ShieldCheck, Target } from "lucide-react";
+import { db } from "@/lib/db";
+import { Logo } from "@/components/logo";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { buttonClassName } from "@/components/ui/button";
 
-export default function Home() {
+export default async function HomePage() {
+  await connection();
+  const [contest, leaders] = await Promise.all([
+    db.contest.findFirst(),
+    db.participant.findMany({
+      where: { status: "ACTIVE" },
+      orderBy: [
+        { totalPoints: "desc" },
+        { exactScoresCount: "desc" },
+        { correctOutcomesCount: "desc" },
+      ],
+      take: 3,
+      include: { user: true, championTeam: true },
+    }),
+  ]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-slate-950 text-white">
+      <header className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 lg:px-8">
+        <Logo light />
+        <div className="flex gap-2">
+          <Link href="/login" className={buttonClassName({ variant: "ghost", className: "text-white hover:bg-white/10 hover:text-white" })}>
+            Autentificare
+          </Link>
+          <Link href="/inregistrare" className={buttonClassName()}>
+            Inscrie-te
+          </Link>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </header>
+
+      <section className="relative overflow-hidden border-y border-white/10">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_20%,rgba(16,185,129,0.28),transparent_35%)]" />
+        <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-20 lg:grid-cols-[1.15fr_0.85fr] lg:px-8 lg:py-28">
+          <div>
+            <Badge tone="open">Cupa Mondiala 2026</Badge>
+            <h1 className="mt-6 max-w-3xl text-4xl font-black leading-tight tracking-tight sm:text-6xl">
+              Fiecare scor conteaza. Cine citeste cel mai bine turneul?
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
+              Alege campioana, prezice scorurile si urmareste clasamentul in timp real.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/inregistrare" className={buttonClassName({ size: "lg" })}>
+                Intra in concurs <ArrowRight className="size-4" />
+              </Link>
+              <Link href="/regulament" className={buttonClassName({ variant: "outline", size: "lg", className: "border-white/20 bg-white/5 text-white hover:bg-white/10" })}>
+                Vezi regulile
+              </Link>
+            </div>
+            {contest && (
+              <p className="mt-6 flex items-center gap-2 text-sm text-slate-400">
+                <CalendarClock className="size-4 text-emerald-400" />
+                Inscrierile sunt deschise pana la {contest.registrationDeadline.toLocaleDateString("ro-RO")}.
+              </p>
+            )}
+          </div>
+
+          <Card className="border-white/10 bg-white/5 text-white backdrop-blur">
+            <CardContent className="p-6">
+              <div className="mb-6 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest text-emerald-400">Live standings</p>
+                  <h2 className="mt-1 text-2xl font-black">Top 3</h2>
+                </div>
+                <Medal className="size-8 text-amber-400" />
+              </div>
+              <div className="space-y-3">
+                {leaders.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-white/20 p-8 text-center text-sm text-slate-400">
+                    Clasamentul va aparea dupa inscrierea participantilor.
+                  </p>
+                ) : (
+                  leaders.map((leader, index) => (
+                    <div key={leader.id} className="flex items-center gap-4 rounded-xl bg-white/10 p-4">
+                      <span className="grid size-10 place-items-center rounded-full bg-emerald-500 font-black">
+                        {leader.rankingPosition ?? index + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-bold">{leader.user.name}</p>
+                        <p className="text-xs text-slate-400">{leader.exactScoresCount} scoruri exacte</p>
+                      </div>
+                      <strong className="text-xl">{leader.totalPoints}p</strong>
+                    </div>
+                  ))
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <section className="mx-auto grid max-w-7xl gap-4 px-4 py-14 sm:grid-cols-3 lg:px-8">
+        {[
+          [Target, "Predictii rapide", "Introdu scorurile direct de pe telefon, pana cu o ora inainte de meci."],
+          [ShieldCheck, "Reguli transparente", "Punctele sunt calculate automat si pot fi verificate dupa fiecare meci."],
+          [Medal, "Clasament live", "Urmareste cine conduce dupa fiecare rezultat oficial."],
+        ].map(([Icon, title, description]) => {
+          const FeatureIcon = Icon as typeof Target;
+          return (
+            <div key={title as string} className="rounded-2xl border border-white/10 bg-white/5 p-6">
+              <FeatureIcon className="size-6 text-emerald-400" />
+              <h3 className="mt-4 font-bold">{title as string}</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-400">{description as string}</p>
+            </div>
+          );
+        })}
+      </section>
+    </main>
   );
 }
