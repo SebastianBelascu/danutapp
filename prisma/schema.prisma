@@ -122,7 +122,7 @@ model Team {
   id                String        @id @default(cuid())
   externalId        Int?          @unique
   name              String
-  code              String?       @unique
+  code              String?
   flagUrl           String?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt

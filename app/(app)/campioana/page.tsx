@@ -11,7 +11,15 @@ export const metadata = { title: "Alege campioana" };
 export default async function ChampionPage() {
   const { participant } = await requireParticipant();
   if (participant.championLocked) redirect("/dashboard");
-  const teams = await db.team.findMany({ orderBy: { name: "asc" } });
+  const teams = await db.team.findMany({
+    where: {
+      OR: [
+        { homeMatches: { some: { stage: "group stage" } } },
+        { awayMatches: { some: { stage: "group stage" } } },
+      ],
+    },
+    orderBy: { name: "asc" },
+  });
 
   return (
     <div className="mx-auto max-w-xl py-8">
