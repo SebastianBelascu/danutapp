@@ -89,6 +89,7 @@ export function parseEspnEvent(event: EspnEvent) {
   }
 
   const status = mapEspnStatus(competition);
+  const hasLiveOrFinalScore = status === "LIVE" || status === "FINISHED";
   const kickoffUtc = new Date(event.date);
   if (Number.isNaN(kickoffUtc.getTime())) {
     throw new Error(`Meciul ESPN ${event.id} are o data invalida.`);
@@ -106,7 +107,7 @@ export function parseEspnEvent(event: EspnEvent) {
       name: home.team.displayName,
       code: home.team.abbreviation || null,
       flagUrl: home.team.logo || null,
-      score: status === "FINISHED" ? Number(home.score) : null,
+      score: hasLiveOrFinalScore ? Number(home.score) : null,
       penaltyScore: home.shootoutScore ?? null,
     },
     away: {
@@ -114,7 +115,7 @@ export function parseEspnEvent(event: EspnEvent) {
       name: away.team.displayName,
       code: away.team.abbreviation || null,
       flagUrl: away.team.logo || null,
-      score: status === "FINISHED" ? Number(away.score) : null,
+      score: hasLiveOrFinalScore ? Number(away.score) : null,
       penaltyScore: away.shootoutScore ?? null,
     },
   };

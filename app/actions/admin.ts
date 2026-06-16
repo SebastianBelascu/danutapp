@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { fromZonedTime } from "date-fns-tz";
 import { APIError } from "better-auth/api";
+import { hashPassword } from "better-auth/crypto";
 import { provisioningAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { recalculateAllRankings } from "@/lib/recalculate";
@@ -11,8 +12,11 @@ import { syncMatches } from "@/lib/sync";
 import { ROMANIA_TIMEZONE } from "@/lib/time";
 import {
   contestSettingsSchema,
+  championSchema,
+  predictionSchema,
   manualResultSchema,
   signupSchema,
+  passwordResetSchema,
 } from "@/lib/validators";
 
 export async function updateContestAction(formData: FormData) {
@@ -91,6 +95,110 @@ export async function toggleParticipantAction(formData: FormData) {
   await recalculateAllRankings();
   revalidatePath("/admin/participanti");
   revalidatePath("/clasament");
+}
+
+export async function updateParticipantChampionAction(formData: FormData) {
+  await requireAdmin();
+  const participantId = String(formData.get("participantId") ?? "");
+  const parsed = championSchema.safeParse(Object.fromEntries(formData));
+  if (!participantId || !parsed.success) throw new Error("Date invalide.");
+
+  const [participant, team] = await Promise.all([
+    db.participant.findUnique({ where: { id: participantId } }),
+    db.team.findUnique({ where: { id: parsed.data.teamId } }),
+  ]);
+  if (!participant || !team) throw new Error("Participantul sau echipa nu exista.");
+
+  await db.participant.update({
+    where: { id: participant.id },
+    data: {
+      championTeamId: team.id,
+      championLocked: true,
+      championSelectedAt: new Date(),
+    },
+  });
+  await recalculateAllRankings();
+  revalidatePath(`/admin/participanti/${participant.id}`);
+  revalidatePath("/admin/participanti");
+  revalidatePath("/clasament");
+  revalidatePath("/dashboard");
+}
+
+export async function updateParticipantPredictionAction(formData: FormData) {
+  await requireAdmin();
+  const participantId = String(formData.get("participantId") ?? "");
+  const parsed = predictionSchema.safeParse(Object.fromEntries(formData));
+  if (!participantId || !parsed.success) throw new Error("Scorul introdus nu este valid.");
+
+  const [participant, match] = await Promise.all([
+    db.participant.findUnique({ where: { id: participantId } }),
+    db.match.findUnique({ where: { id: parsed.data.matchId } }),
+  ]);
+  if (!participant || !match) throw new Error("Participantul sau meciul nu exista.");
+
+  await db.prediction.upsert({
+    where: {
+      participantId_matchId: {
+        participantId: participant.id,
+        matchId: match.id,
+      },
+    },
+    create: {
+      participantId: participant.id,
+      matchId: match.id,
+      predictedHomeScore: parsed.data.homeScore,
+      predictedAwayScore: parsed.data.awayScore,
+      status: "OPEN",
+    },
+    update: {
+      predictedHomeScore: parsed.data.homeScore,
+      predictedAwayScore: parsed.data.awayScore,
+      status: "OPEN",
+      pointsAwarded: null,
+    },
+  });
+  await recalculateAllRankings();
+  revalidatePath(`/admin/participanti/${participant.id}`);
+  revalidatePath("/admin/participanti");
+  revalidatePath("/clasament");
+  revalidatePath("/dashboard");
+}
+
+export async function resetParticipantPasswordAction(formData: FormData) {
+  await requireAdmin();
+  const participantId = String(formData.get("participantId") ?? "");
+  const parsed = passwordResetSchema.safeParse(Object.fromEntries(formData));
+  if (!participantId || !parsed.success) {
+    throw new Error(parsed.error?.issues[0]?.message ?? "Parola nu este valida.");
+  }
+
+  const participant = await db.participant.findUnique({
+    where: { id: participantId },
+    select: { id: true, userId: true },
+  });
+  if (!participant) throw new Error("Participantul nu exista.");
+
+  const password = await hashPassword(parsed.data.password);
+  await db.$transaction([
+    db.account.upsert({
+      where: {
+        providerId_accountId: {
+          providerId: "credential",
+          accountId: participant.userId,
+        },
+      },
+      create: {
+        providerId: "credential",
+        accountId: participant.userId,
+        userId: participant.userId,
+        password,
+      },
+      update: { password },
+    }),
+    db.session.deleteMany({ where: { userId: participant.userId } }),
+  ]);
+
+  revalidatePath(`/admin/participanti/${participant.id}`);
 }
 
 export async function runSyncAction() {

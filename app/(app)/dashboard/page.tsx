@@ -13,7 +13,12 @@ export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
   const { user, participant } = await requireParticipant();
-  const [upcoming, leaders, champion] = await Promise.all([
+  const [liveMatches, upcoming, leaders, champion] = await Promise.all([
+    db.match.findMany({
+      where: { status: "LIVE" },
+      orderBy: { kickoffUtc: "asc" },
+      include: { homeTeam: true, awayTeam: true, predictions: { where: { participantId: participant.id } } },
+    }),
     db.match.findMany({
       where: { kickoffUtc: { gt: new Date() }, status: "SCHEDULED" },
       orderBy: { kickoffUtc: "asc" },
@@ -37,6 +42,20 @@ export default async function DashboardPage() {
           <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div><p className="font-bold text-amber-950">Alege campioana inainte sa continui</p><p className="text-sm text-amber-800">Alegerea corecta aduce 10 puncte.</p></div>
             <Link href="/campioana" className={buttonClassName()}>Alege acum</Link>
+          </CardContent>
+        </Card>
+      )}
+      {liveMatches.length > 0 && (
+        <Card className="mb-6 border-red-200 bg-red-50">
+          <CardHeader className="flex-row items-center justify-between">
+            <CardTitle>Meciuri live</CardTitle>
+            <Link href="/rezultate" className="text-sm font-bold text-red-700">Scoruri <ArrowRight className="inline size-4" /></Link>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-2">
+            {liveMatches.map((match) => {
+              const prediction = match.predictions[0];
+              return <div key={match.id} className="rounded-xl border border-red-200 bg-white p-4"><div className="mb-2 flex items-center justify-between gap-3"><Badge tone="danger">Live</Badge><span className="text-xl font-black">{match.homeScore ?? "-"} : {match.awayScore ?? "-"}</span></div><p className="font-bold">{match.homeTeam.name} <span className="text-slate-400">vs</span> {match.awayTeam.name}</p><p className="mt-1 text-xs text-slate-500">Predictia ta: {prediction ? `${prediction.predictedHomeScore} : ${prediction.predictedAwayScore}` : "-"}</p></div>;
+            })}
           </CardContent>
         </Card>
       )}

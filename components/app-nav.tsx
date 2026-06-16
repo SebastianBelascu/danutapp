@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   ClipboardPenLine,
+  Eye,
   LayoutDashboard,
   LogOut,
   Shield,
@@ -16,6 +17,7 @@ const links = [
   { href: "/dashboard", label: "Acasa", icon: LayoutDashboard },
   { href: "/predictii", label: "Predictii", icon: ClipboardPenLine },
   { href: "/rezultate", label: "Rezultate", icon: Trophy },
+  { href: "/pronosticuri-publice", label: "Publice", icon: Eye },
   { href: "/clasament", label: "Clasament", icon: BarChart3 },
   { href: "/regulament", label: "Reguli", icon: BookOpen },
 ];
@@ -65,7 +67,7 @@ export function AppNav({
           </div>
         </div>
       </header>
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white px-1 pb-[env(safe-area-inset-bottom)] lg:hidden">
         {links.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}

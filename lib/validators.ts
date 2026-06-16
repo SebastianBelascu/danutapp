@@ -12,6 +12,13 @@ export const signupSchema = credentialsSchema.extend({
   name: z.string().trim().min(2, "Numele trebuie sa aiba cel putin 2 caractere."),
 });
 
+export const passwordResetSchema = z.object({
+  password: z
+    .string()
+    .min(8, "Parola trebuie sa aiba cel putin 8 caractere.")
+    .max(128),
+});
+
 export const predictionSchema = z.object({
   matchId: z.string().min(1),
   homeScore: z.coerce.number().int().min(0).max(30),
