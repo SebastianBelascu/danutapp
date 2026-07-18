@@ -5,6 +5,8 @@ import { predictionDeadline } from "@/lib/time";
 
 const ESPN_SCOREBOARD_URL =
   "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard?dates=2026&limit=200";
+const ESPN_SUMMARY_URL =
+  "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/summary";
 
 type EspnTeam = {
   id: string;
@@ -17,6 +19,7 @@ type EspnCompetitor = {
   homeAway: "home" | "away";
   score: string;
   shootoutScore?: number;
+  linescores?: Array<{ displayValue?: string; value?: number }>;
   team: EspnTeam;
 };
 
@@ -50,6 +53,22 @@ export type EspnEvent = {
 type EspnResponse = {
   events?: EspnEvent[];
 };
+
+type EspnSummaryResponse = {
+  header?: { competitions?: EspnCompetition[] };
+};
+
+function scoreAfter90Minutes(competitor: EspnCompetitor) {
+  const regulationPeriods = competitor.linescores?.slice(0, 2);
+  if (regulationPeriods?.length === 2) {
+    const values = regulationPeriods.map((period) =>
+      Number(period.value ?? period.displayValue),
+    );
+    if (values.every(Number.isFinite)) return values[0]! + values[1]!;
+  }
+
+  return Number(competitor.score);
+}
 
 function parseExternalId(value: string) {
   const id = Number(value);
@@ -107,7 +126,7 @@ export function parseEspnEvent(event: EspnEvent) {
       name: home.team.displayName,
       code: home.team.abbreviation || null,
       flagUrl: home.team.logo || null,
-      score: hasLiveOrFinalScore ? Number(home.score) : null,
+      score: hasLiveOrFinalScore ? scoreAfter90Minutes(home) : null,
       penaltyScore: home.shootoutScore ?? null,
     },
     away: {
@@ -115,10 +134,35 @@ export function parseEspnEvent(event: EspnEvent) {
       name: away.team.displayName,
       code: away.team.abbreviation || null,
       flagUrl: away.team.logo || null,
-      score: hasLiveOrFinalScore ? Number(away.score) : null,
+      score: hasLiveOrFinalScore ? scoreAfter90Minutes(away) : null,
       penaltyScore: away.shootoutScore ?? null,
     },
   };
+}
+
+async function addPeriodScoresForExtraTime(event: EspnEvent) {
+  const statusName = event.competitions[0]?.status.type.name ?? "";
+  if (!statusName.includes("AET") && !statusName.includes("PEN")) return event;
+
+  const response = await fetch(`${ESPN_SUMMARY_URL}?event=${event.id}`, {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": "Pronostic2026/1.0",
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) {
+    throw new Error(`ESPN summary a raspuns cu status ${response.status}.`);
+  }
+
+  const payload = (await response.json()) as EspnSummaryResponse;
+  const competition = payload.header?.competitions?.[0];
+  if (!competition) {
+    throw new Error(`Meciul ESPN ${event.id} nu are detalii pe reprize.`);
+  }
+
+  return { ...event, competitions: [competition] };
 }
 
 async function upsertTeam(team: ReturnType<typeof parseEspnEvent>["home"]) {
@@ -166,7 +210,7 @@ export async function syncMatches() {
     }
 
     for (const event of events) {
-      const item = parseEspnEvent(event);
+      const item = parseEspnEvent(await addPeriodScoresForExtraTime(event));
       const [homeTeam, awayTeam, existing] = await Promise.all([
         upsertTeam(item.home),
         upsertTeam(item.away),

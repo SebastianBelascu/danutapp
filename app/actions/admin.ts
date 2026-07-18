@@ -209,6 +209,8 @@ export async function runSyncAction() {
 
 export async function recalculateRankingsAction() {
   await requireAdmin();
+  // Refresh official scores first so old extra-time totals are corrected too.
+  await syncMatches();
   await recalculateAllRankings();
   revalidatePath("/", "layout");
 }

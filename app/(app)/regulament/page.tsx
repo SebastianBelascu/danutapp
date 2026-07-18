@@ -16,7 +16,7 @@ export default async function RulesPage() {
       </div>
       <Card className="mt-6"><CardHeader><CardTitle>Reguli importante</CardTitle></CardHeader><CardContent className="space-y-3 text-sm leading-6 text-slate-600">
         <p>Predictiile se blocheaza automat cu o ora inainte de startul fiecarui meci.</p>
-        <p>In fazele eliminatorii se foloseste scorul dupa prelungiri, fara loviturile de departajare.</p>
+        <p>In fazele eliminatorii se foloseste scorul de la finalul celor 90 de minute, fara prelungiri si fara loviturile de departajare.</p>
         <p>Clasamentul este ordonat dupa puncte totale, scoruri exacte si apoi rezultate corecte. Participantii complet egali impart acelasi loc.</p>
         {contest?.rules && <p className="whitespace-pre-wrap border-t pt-3">{contest.rules}</p>}
       </CardContent></Card>

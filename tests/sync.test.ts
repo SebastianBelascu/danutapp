@@ -61,7 +61,7 @@ describe("ESPN synchronization parser", () => {
     expect(parsed.kickoffUtc.toISOString()).toBe("2026-06-11T19:00:00.000Z");
   });
 
-  it("keeps the after-extra-time score separate from shootout scores", () => {
+  it("uses the score after 90 minutes and keeps shootout scores separate", () => {
     const final = event({
       id: "633850",
       date: "2022-12-18T15:00Z",
@@ -79,12 +79,26 @@ describe("ESPN synchronization parser", () => {
               homeAway: "home",
               score: "3",
               shootoutScore: 4,
+              linescores: [
+                { displayValue: "2" },
+                { displayValue: "0" },
+                { displayValue: "0" },
+                { displayValue: "1" },
+                { displayValue: "4" },
+              ],
               team: { id: "202", displayName: "Argentina" },
             },
             {
               homeAway: "away",
               score: "3",
               shootoutScore: 2,
+              linescores: [
+                { displayValue: "0" },
+                { displayValue: "2" },
+                { displayValue: "0" },
+                { displayValue: "1" },
+                { displayValue: "2" },
+              ],
               team: { id: "478", displayName: "France" },
             },
           ],
@@ -94,8 +108,8 @@ describe("ESPN synchronization parser", () => {
 
     const parsed = parseEspnEvent(final);
     expect(parsed.status).toBe("FINISHED");
-    expect(parsed.home).toMatchObject({ score: 3, penaltyScore: 4 });
-    expect(parsed.away).toMatchObject({ score: 3, penaltyScore: 2 });
+    expect(parsed.home).toMatchObject({ score: 2, penaltyScore: 4 });
+    expect(parsed.away).toMatchObject({ score: 2, penaltyScore: 2 });
   });
 
   it("maps live and postponed statuses", () => {
